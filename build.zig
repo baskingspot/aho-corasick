@@ -72,7 +72,7 @@ pub fn build(b: *std.Build) !void {
     const examples_step = b.step("examples", "Build the example programs");
     examples_step.dependOn(b.getInstallStep());
 
-    // The benchmark suite. testingx's engine builds it ReleaseFast by default.
+    // The benchmark suite. testingx's engine builds it fast by default.
     if (b.lazyImport(@This(), "testingx")) |testingx| {
         const bench_lib = b.createModule(.{
             .root_source_file = b.path("src/root.zig"),

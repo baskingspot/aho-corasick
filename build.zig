@@ -77,7 +77,7 @@ pub fn build(b: *std.Build) !void {
         const bench_lib = b.createModule(.{
             .root_source_file = b.path("src/root.zig"),
             .target = target,
-            .optimize = .ReleaseFast,
+            .optimize = .fast,
         });
         const run_bench = testingx.addBench(b, .{
             .module = testingx_dep.module("testingx"),

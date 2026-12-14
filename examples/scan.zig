@@ -1,11 +1,11 @@
 //! Scan a haystack file for every pattern in a pattern file.
 
 const std = @import("std");
-const ac = @import("aho-corasick");
-
+const print = std.debug.print;
 const Io = std.Io;
 const mem = std.mem;
-const print = std.debug.print;
+
+const ac = @import("aho-corasick");
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();

@@ -2,8 +2,9 @@
 //! A guide page cannot show code that does not build.
 
 const std = @import("std");
-const testing = std.testing;
 const Io = std.Io;
+const testing = std.testing;
+
 const ac = @import("aho-corasick");
 
 test "find a span" {

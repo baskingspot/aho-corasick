@@ -7,11 +7,11 @@
 
 const std = @import("std");
 const ascii = std.ascii;
-const testing = std.testing;
-const Allocator = std.mem.Allocator;
-const math = std.math;
-const ArenaAllocator = std.heap.ArenaAllocator;
 const bit_set = std.bit_set;
+const ArenaAllocator = std.heap.ArenaAllocator;
+const math = std.math;
+const Allocator = std.mem.Allocator;
+const testing = std.testing;
 
 const Match = @import("Match.zig");
 const Matcher = @import("matcher.zig").Matcher;

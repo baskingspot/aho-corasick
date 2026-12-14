@@ -4,10 +4,10 @@
 //! its trie, Graphviz DOT, or a walk over a haystack.
 
 const std = @import("std");
+const print = std.debug.print;
 const Io = std.Io;
 const mem = std.mem;
 const Allocator = mem.Allocator;
-const print = std.debug.print;
 
 const ac = @import("aho-corasick");
 const cli = @import("cli");

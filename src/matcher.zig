@@ -19,12 +19,12 @@
 //! slower to index than the same array behind a `const`.
 
 const std = @import("std");
-const mem = std.mem;
-const math = std.math;
-const testing = std.testing;
 const ascii = std.ascii;
-const Io = std.Io;
 const bit_set = std.bit_set;
+const Io = std.Io;
+const math = std.math;
+const mem = std.mem;
+const testing = std.testing;
 
 const Match = @import("Match.zig");
 const Options = @import("Options.zig");

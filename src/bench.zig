@@ -2,6 +2,7 @@
 //! discovers the `pub fn benchmark*` functions there.
 
 const testingx = @import("testingx");
+
 const impl = @import("bench_impl.zig");
 
 pub fn benchmarkMain(b: *testingx.B) !void {

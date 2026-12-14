@@ -10,7 +10,7 @@ The public API is `src/root.zig`; the guide is `docs/content/_index.md`.
 ## Environment
 
 Zig 0.17. The flake is the tool contract, from `baskingspot/nix`: `nix
-develop` provides Zig, `ziglint-0-17`, and the base tools, and nothing comes
+develop` provides Zig, `ziglint`, and the base tools, and nothing comes
 from the system PATH. The justfile is the command interface: `just test`,
 `just check`, `just lint`, `just ci`. `just ci` is the full gate: the test
 matrix, examples, lint, the tool, and the docs build. `just check` is the gate
@@ -52,7 +52,7 @@ scanner; `just examples` builds it. The site is registered in
 
 - Commit messages are one line, `area: summary`, and every commit is signed. Do not rewrite pushed history.
 - Gate commands on their exit codes, and claim only what you ran.
-- Format with `zig fmt` and lint with `ziglint-0-17`. `just fmt` and `just lint` run both.
+- Format with `ziglint fmt` and lint with `ziglint`. `just fmt` and `just lint` run both.
 - This repo's GitHub settings come from `baskingspot/.github`, with `just settings`. Do not change them by hand.
 - The audit is `just audit aho-corasick` from `baskingspot/.github`; it checks the README and guide headings, the About text, the topics, the install form, and the shared settings.
 

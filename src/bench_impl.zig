@@ -7,8 +7,9 @@
 //! takes the no-class path. The numbers are local, not claims.
 
 const std = @import("std");
-const testingx = @import("testingx");
+
 const ac = @import("aho-corasick");
+const testingx = @import("testingx");
 
 const words = 1000;
 const max_word_len = 10;

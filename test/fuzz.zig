@@ -7,10 +7,10 @@
 //! prefixes, and suffix matches come up constantly.
 
 const std = @import("std");
-const testing = std.testing;
-const print = std.debug.print;
 const ascii = std.ascii;
+const print = std.debug.print;
 const mem = std.mem;
+const testing = std.testing;
 
 const ac = @import("aho-corasick");
 const Match = ac.Match;

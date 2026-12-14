@@ -20,12 +20,12 @@ test-safe:
 test-fast:
     zig build test -Doptimize=fast --summary all
 
-[doc("Lint Zig, Nix, Markdown, and the workflows: ziglint against 0.17, the ast-grep rules, zig fmt, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
+[doc("Lint Zig, Nix, Markdown, and the workflows: ziglint, ziglint fmt, the ast-grep rules, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
 [group("lint")]
 lint:
-    ziglint-0-17
+    ziglint
     baskingspot-lint src test tools/acviz.zig tools/tui.zig tools/build.zig docs/examples examples
-    zig fmt --check src test tools/acviz.zig tools/tui.zig tools/build.zig docs/examples examples build.zig build.zig.zon tools/build.zig.zon
+    ziglint fmt --check src test tools/acviz.zig tools/tui.zig tools/build.zig docs/examples examples build.zig build.zig.zon tools/build.zig.zon
     nix fmt -- --ci
     oxfmt --check README.md AGENTS.md CHANGELOG.md THIRD_PARTY.md examples/README.md bench/README.md docs/content docs/config.toml docs/static .github
     actionlint
@@ -35,7 +35,7 @@ lint:
 [doc("Format everything lint checks")]
 [group("lint")]
 fmt:
-    zig fmt src test tools/acviz.zig tools/tui.zig tools/build.zig docs/examples examples build.zig build.zig.zon tools/build.zig.zon
+    ziglint fmt src test tools/acviz.zig tools/tui.zig tools/build.zig docs/examples examples build.zig build.zig.zon tools/build.zig.zon
     nix fmt
     oxfmt README.md AGENTS.md CHANGELOG.md THIRD_PARTY.md examples/README.md bench/README.md docs/content docs/config.toml docs/static .github
     just --fmt

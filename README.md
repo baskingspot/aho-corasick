@@ -80,7 +80,6 @@ separate package, because libvaxis requires 0.17.
 ## Work on it
 
 ```sh
-nix develop            # Zig 0.17 and the tools
 just ci                # the full gate: tests, lint, and the docs build
 just check             # the test matrix and the examples, without lint, the tool, or the docs
 just viz tools/patterns.txt -f tui -t ushers  # browse the automaton
@@ -88,7 +87,7 @@ just examples          # build the scanner in examples/
 just bench             # local benchmark suite; see bench/README.md
 ```
 
-`just` lists every recipe.
+Direnv loads the dev shell from `.envrc`, which provides Zig 0.17 and the tools. `just` lists every recipe.
 
 ## License
 

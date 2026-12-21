@@ -132,7 +132,7 @@ test "replace all" {
 
 test "runtime automaton" {
     const gpa = testing.allocator;
-    var automaton = try ac.Automaton.init(gpa, &.{ "she", "he", "hers" }, .{});
+    var automaton: ac.Automaton = try .init(gpa, &.{ "she", "he", "hers" }, .{});
     defer automaton.deinit();
 
     const m = automaton.find("ushers").?;
@@ -154,7 +154,7 @@ test "case folding" {
 
 test "inspect a state" {
     const gpa = testing.allocator;
-    var automaton = try ac.Automaton.init(gpa, &.{ "she", "he", "hers" }, .{});
+    var automaton: ac.Automaton = try .init(gpa, &.{ "she", "he", "hers" }, .{});
     defer automaton.deinit();
 
     var state = ac.Automaton.start_state;
@@ -171,7 +171,7 @@ test "inspect a state" {
 
 test "dense dfa" {
     const gpa = testing.allocator;
-    var dfa = try ac.Dfa.init(gpa, &.{ "she", "he", "hers" }, .{});
+    var dfa: ac.Dfa = try .init(gpa, &.{ "she", "he", "hers" }, .{});
     defer dfa.deinit();
 
     const m = dfa.find("ushers").?;

@@ -474,7 +474,7 @@ pub const Dfa = struct {
         patterns: []const []const u8,
         options: Options,
     ) Error!Dfa {
-        var nfa = try Automaton.init(gpa, patterns, options);
+        var nfa: Automaton = try .init(gpa, patterns, options);
         errdefer nfa.deinit();
 
         const alphabet_bytes = nfa.alphabet();

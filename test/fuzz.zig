@@ -172,33 +172,33 @@ fn run(comptime set: Set) !void {
     var matches: std.ArrayList(Match) = .empty;
     defer matches.deinit(testing.allocator);
 
-    var standard = try ac.Automaton.init(testing.allocator, set.patterns, .{
+    var standard: ac.Automaton = try .init(testing.allocator, set.patterns, .{
         .match_kind = .standard,
         .ascii_case_insensitive = set.fold,
     });
     defer standard.deinit();
-    var first = try ac.Automaton.init(testing.allocator, set.patterns, .{
+    var first: ac.Automaton = try .init(testing.allocator, set.patterns, .{
         .match_kind = .leftmost_first,
         .ascii_case_insensitive = set.fold,
     });
     defer first.deinit();
-    var longest = try ac.Automaton.init(testing.allocator, set.patterns, .{
+    var longest: ac.Automaton = try .init(testing.allocator, set.patterns, .{
         .match_kind = .leftmost_longest,
         .ascii_case_insensitive = set.fold,
     });
     defer longest.deinit();
 
-    var dfa_standard = try ac.Dfa.init(testing.allocator, set.patterns, .{
+    var dfa_standard: ac.Dfa = try .init(testing.allocator, set.patterns, .{
         .match_kind = .standard,
         .ascii_case_insensitive = set.fold,
     });
     defer dfa_standard.deinit();
-    var dfa_first = try ac.Dfa.init(testing.allocator, set.patterns, .{
+    var dfa_first: ac.Dfa = try .init(testing.allocator, set.patterns, .{
         .match_kind = .leftmost_first,
         .ascii_case_insensitive = set.fold,
     });
     defer dfa_first.deinit();
-    var dfa_longest = try ac.Dfa.init(testing.allocator, set.patterns, .{
+    var dfa_longest: ac.Dfa = try .init(testing.allocator, set.patterns, .{
         .match_kind = .leftmost_longest,
         .ascii_case_insensitive = set.fold,
     });

@@ -169,7 +169,7 @@ pub fn benchmarkLeftmostFindIterDense(b: *testingx.B) !void {
 }
 
 pub fn benchmarkRuntimeFindIterDense(b: *testingx.B) !void {
-    var automaton = try ac.Automaton.init(std.heap.page_allocator, &patterns, .{});
+    var automaton: ac.Automaton = try .init(std.heap.page_allocator, &patterns, .{});
     defer automaton.deinit();
 
     const hidden = b.blackBox(&dense_text);
@@ -184,7 +184,7 @@ pub fn benchmarkRuntimeFindIterDense(b: *testingx.B) !void {
 }
 
 pub fn benchmarkRuntimeFindMiss(b: *testingx.B) !void {
-    var automaton = try ac.Automaton.init(std.heap.page_allocator, &patterns, .{});
+    var automaton: ac.Automaton = try .init(std.heap.page_allocator, &patterns, .{});
     defer automaton.deinit();
 
     const hidden = b.blackBox(&miss_text);
@@ -201,7 +201,7 @@ pub fn benchmarkAutomatonBuild(b: *testingx.B) !void {
     var sink: usize = 0;
     defer b.keepAlive(sink);
     while (try b.loop()) {
-        var automaton = try ac.Automaton.init(std.heap.page_allocator, &patterns, .{});
+        var automaton: ac.Automaton = try .init(std.heap.page_allocator, &patterns, .{});
         sink +%= automaton.stateCount();
         automaton.deinit();
     }
@@ -211,14 +211,14 @@ pub fn benchmarkDfaBuild(b: *testingx.B) !void {
     var sink: usize = 0;
     defer b.keepAlive(sink);
     while (try b.loop()) {
-        var dfa = try ac.Dfa.init(std.heap.page_allocator, &patterns, .{});
+        var dfa: ac.Dfa = try .init(std.heap.page_allocator, &patterns, .{});
         sink +%= dfa.stateCount();
         dfa.deinit();
     }
 }
 
 pub fn benchmarkDfaFindIterDense(b: *testingx.B) !void {
-    var dfa = try ac.Dfa.init(std.heap.page_allocator, &patterns, .{});
+    var dfa: ac.Dfa = try .init(std.heap.page_allocator, &patterns, .{});
     defer dfa.deinit();
 
     const hidden = b.blackBox(&dense_text);
@@ -233,7 +233,7 @@ pub fn benchmarkDfaFindIterDense(b: *testingx.B) !void {
 }
 
 pub fn benchmarkDfaFindMiss(b: *testingx.B) !void {
-    var dfa = try ac.Dfa.init(std.heap.page_allocator, &patterns, .{});
+    var dfa: ac.Dfa = try .init(std.heap.page_allocator, &patterns, .{});
     defer dfa.deinit();
 
     const hidden = b.blackBox(&miss_text);

@@ -66,8 +66,8 @@ Then import it:
 const ac = @import("aho-corasick");
 ```
 
-`aho-corasick` builds with Zig 0.17. The `acviz` tool in `tools/` is a
-separate package, because libvaxis requires 0.17.
+The `acviz` tool in `tools/` is a separate package, because libvaxis requires
+0.17. `aho-corasick` builds with Zig 0.17.
 
 ## Documentation
 

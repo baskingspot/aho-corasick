@@ -45,8 +45,8 @@ const aho_corasick = b.dependency("aho_corasick", .{ .target = target, .optimize
 exe.root_module.addImport("aho-corasick", aho_corasick.module("aho-corasick"));
 ```
 
-`aho-corasick` builds with Zig 0.17. The `acviz` tool in `tools/` is a
-separate package, because libvaxis requires 0.17.
+The `acviz` tool in `tools/` is a separate package, because libvaxis requires
+0.17. `aho-corasick` builds with Zig 0.17.
 
 ## Import it
 

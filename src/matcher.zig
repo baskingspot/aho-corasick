@@ -29,6 +29,7 @@ const testing = std.testing;
 const Match = @import("Match.zig");
 const Options = @import("Options.zig");
 const MatchKind = Options.MatchKind;
+const Prefilter = @import("Prefilter.zig");
 const Searcher = @import("search.zig").Searcher;
 const Tables = @import("tables.zig").Tables;
 
@@ -434,6 +435,7 @@ pub fn Matcher(comptime patterns: []const []const u8, comptime options: Options)
             .alphabet = &alphabet_bytes,
             .root = &root_next,
             .pattern_lens = &pattern_lens,
+            .prefilter = Prefilter.init(patterns, options.ascii_case_insensitive),
             .match_kind = options.match_kind,
             .no_id = no_id,
             .none = none,

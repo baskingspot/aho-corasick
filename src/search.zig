@@ -109,6 +109,12 @@ pub fn Searcher(comptime T: type) type {
                         self.node = self.tables.none;
                         return m;
                     }
+                    if (self.state == 0 and self.tables.prefilter.enabled()) {
+                        self.at = self.tables.prefilter.find(self.haystack, self.at) orelse {
+                            self.at = self.haystack.len;
+                            return null;
+                        };
+                    }
                     if (self.at == self.haystack.len) return null;
                     self.state = self.tables.nextState(self.state, self.haystack[self.at]);
                     self.at += 1;
@@ -127,6 +133,9 @@ pub fn Searcher(comptime T: type) type {
                 var best: ?Match = null;
                 var pos = self.at;
                 while (pos < self.haystack.len) {
+                    if (state == 0 and self.tables.prefilter.enabled()) {
+                        pos = self.tables.prefilter.find(self.haystack, pos) orelse break;
+                    }
                     state = self.tables.nextState(state, self.haystack[pos]);
                     pos += 1;
 
@@ -215,6 +224,12 @@ pub fn Searcher(comptime T: type) type {
                             .pattern = id,
                             .start = self.end - self.tables.patternLen(id),
                             .end = self.end,
+                        };
+                    }
+                    if (self.state == 0 and self.tables.prefilter.enabled()) {
+                        self.at = self.tables.prefilter.find(self.haystack, self.at) orelse {
+                            self.at = self.haystack.len;
+                            return null;
                         };
                     }
                     if (self.at == self.haystack.len) return null;

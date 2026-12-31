@@ -82,6 +82,113 @@ const Matcher = ac.Matcher(&patterns, .{});
 const FirstMatcher = ac.Matcher(&patterns, .{ .match_kind = .leftmost_first });
 const Overlap = ac.Matcher(&small_patterns, .{});
 
+const prefilter_miss: [100 * 1024]u8 = @splat('_');
+const one_patterns = &.{"temp"};
+const three_patterns = &.{ "temp", "pg_advisory_lock", "set_config" };
+const five_patterns = &.{ "alpha", "beta", "gamma", "delta", "epsilon" };
+const eight_patterns = &.{
+    "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta",
+};
+const kiba_patterns = &.{
+    "temp", "temporary", "pg_advisory_lock", "pg_try_advisory_lock", "set_config",
+};
+
+const PrefilterOne = ac.Matcher(one_patterns, .{});
+const PrefilterOneCi = ac.Matcher(one_patterns, .{ .ascii_case_insensitive = true });
+const PrefilterThree = ac.Matcher(three_patterns, .{});
+const PrefilterThreeCi = ac.Matcher(three_patterns, .{ .ascii_case_insensitive = true });
+const PrefilterFive = ac.Matcher(five_patterns, .{});
+const PrefilterFiveCi = ac.Matcher(five_patterns, .{ .ascii_case_insensitive = true });
+const PrefilterEight = ac.Matcher(eight_patterns, .{});
+const PrefilterEightCi = ac.Matcher(eight_patterns, .{ .ascii_case_insensitive = true });
+const PrefilterKiba = ac.Matcher(kiba_patterns, .{ .ascii_case_insensitive = true });
+
+fn prefilterMiss(comptime M: type, comptime len: usize, b: *testingx.B) !void {
+    try findBytes(M.find, prefilter_miss[0..len], b);
+}
+
+pub fn benchmarkPrefilterOne50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterOne, 50, b);
+}
+pub fn benchmarkPrefilterOne1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterOne, 1024, b);
+}
+pub fn benchmarkPrefilterOne100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterOne, 102400, b);
+}
+pub fn benchmarkPrefilterOneCi50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterOneCi, 50, b);
+}
+pub fn benchmarkPrefilterOneCi1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterOneCi, 1024, b);
+}
+pub fn benchmarkPrefilterOneCi100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterOneCi, 102400, b);
+}
+pub fn benchmarkPrefilterThree50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterThree, 50, b);
+}
+pub fn benchmarkPrefilterThree1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterThree, 1024, b);
+}
+pub fn benchmarkPrefilterThree100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterThree, 102400, b);
+}
+pub fn benchmarkPrefilterThreeCi50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterThreeCi, 50, b);
+}
+pub fn benchmarkPrefilterThreeCi1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterThreeCi, 1024, b);
+}
+pub fn benchmarkPrefilterThreeCi100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterThreeCi, 102400, b);
+}
+pub fn benchmarkPrefilterFive50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterFive, 50, b);
+}
+pub fn benchmarkPrefilterFive1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterFive, 1024, b);
+}
+pub fn benchmarkPrefilterFive100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterFive, 102400, b);
+}
+pub fn benchmarkPrefilterFiveCi50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterFiveCi, 50, b);
+}
+pub fn benchmarkPrefilterFiveCi1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterFiveCi, 1024, b);
+}
+pub fn benchmarkPrefilterFiveCi100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterFiveCi, 102400, b);
+}
+pub fn benchmarkPrefilterEight50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterEight, 50, b);
+}
+pub fn benchmarkPrefilterEight1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterEight, 1024, b);
+}
+pub fn benchmarkPrefilterEight100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterEight, 102400, b);
+}
+pub fn benchmarkPrefilterEightCi50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterEightCi, 50, b);
+}
+pub fn benchmarkPrefilterEightCi1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterEightCi, 1024, b);
+}
+pub fn benchmarkPrefilterEightCi100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterEightCi, 102400, b);
+}
+pub fn benchmarkPrefilterKiba50(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterKiba, 50, b);
+}
+pub fn benchmarkPrefilterKiba1K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterKiba, 1024, b);
+}
+pub fn benchmarkPrefilterKiba100K(b: *testingx.B) !void {
+    try prefilterMiss(PrefilterKiba, 102400, b);
+}
+
 fn findBytes(
     comptime find: fn ([]const u8) ?ac.Match,
     text: []const u8,

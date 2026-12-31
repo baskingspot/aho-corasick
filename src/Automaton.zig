@@ -17,6 +17,7 @@ const Match = @import("Match.zig");
 const Matcher = @import("matcher.zig").Matcher;
 const Options = @import("Options.zig");
 const MatchKind = Options.MatchKind;
+const Prefilter = @import("Prefilter.zig");
 const Searcher = @import("search.zig").Searcher;
 const Tables = @import("tables.zig").Tables;
 
@@ -268,6 +269,7 @@ pub fn init(
         .alphabet = alphabet_bytes,
         .root = root,
         .pattern_lens = pattern_lens,
+        .prefilter = Prefilter.init(patterns, options.ascii_case_insensitive),
         .match_kind = options.match_kind,
         .no_id = no_id,
         .none = none,
@@ -435,6 +437,7 @@ pub const Dfa = struct {
         links: []const u32,
         depths: []const u16,
         pattern_lens: []const u32,
+        prefilter: Prefilter,
         match_kind: MatchKind,
         no_id: u32,
         none: u32,
@@ -494,6 +497,7 @@ pub const Dfa = struct {
             .links = nfa.tables.links,
             .depths = nfa.tables.depths,
             .pattern_lens = nfa.tables.pattern_lens,
+            .prefilter = nfa.tables.prefilter,
             .match_kind = nfa.tables.match_kind,
             .no_id = nfa.tables.no_id,
             .none = nfa.tables.none,

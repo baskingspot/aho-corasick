@@ -44,7 +44,7 @@ Not implemented:
 - Unicode case folding. `ascii_case_insensitive` folds ASCII letters only.
 - `Input` spans and anchored search. A search takes the whole `[]const u8`.
 - A streaming iterator that carries state across chunks. The raw state machine is exposed.
-- A prefilter or a full-DFA mode. A transition miss walks the failure links.
+- A full-DFA mode. Outside the small-set SIMD prefilter, a transition miss walks the failure links.
 - A two-dimensional graph. The TUI shows the trie as an indented list.
 
 ## Install
@@ -75,7 +75,7 @@ The `acviz` tool in `tools/` is a separate package, because libvaxis requires
 - The [API reference](https://baskingspot.dev/aho-corasick/api/) documents every symbol.
 - [`examples/`](examples/README.md) has a complete scanner over the runtime automaton.
 - [`bench/README.md`](bench/README.md) has the dictionary, the haystacks, and the local baseline.
-- [`THIRD_PARTY.md`](THIRD_PARTY.md) records the Rust crate the API follows.
+- [`THIRD_PARTY.md`](THIRD_PARTY.md) records the Rust crates whose API and SIMD prefilter designs this follows.
 
 ## Work on it
 

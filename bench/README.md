@@ -53,6 +53,17 @@ against the comptime narrow state and 26-bit mask (4 bytes). The next
 compression experiment is a runtime mask with one word per 64 alphabet classes.
 
 SIMD does not vectorize the state machine itself; each byte depends on the
-previous state. The lever is a prefilter before the automaton, such as Teddy
-over a set of pattern prefixes, which can skip a haystack that cannot start a
-match. That is a separate change; this suite gives it a baseline.
+previous state. Small sets therefore use a prefilter at the start state. One
+to three distinct initial bytes use memchr-style comparisons. Other sets of
+up to 64 patterns use Slim Teddy nibble tables with a one-, two-, or
+three-byte fingerprint. The automaton verifies every candidate, so all match
+kinds and overlapping iteration keep their exact semantics.
+
+The `Prefilter` rows compare no-match searches over 50 bytes, 1 KiB, and 100
+KiB. They cover one, three, five, and eight patterns, sensitive and ASCII
+case-insensitive, plus Kiba's five-pattern `drain_migrate=always` set. Run
+them with:
+
+```sh
+taskset -c 3 just bench -- --filter=Prefilter --benchtime=200ms --count=3
+```

@@ -439,3 +439,24 @@ test "prefilter Teddy3 agrees with a naive scan at SIMD boundaries" {
         });
     }
 }
+
+test "agrees with a naive scan: more than eight patterns" {
+    try run(.{
+        .patterns = &.{
+            "alpha", "beta", "gamma", "delta", "epsilon",
+            "zeta",  "eta",  "theta", "iota",  "kappa",
+        },
+        .alphabet = "aAbBeEtTpPlLgGdDzZiIkK_",
+        .fold = true,
+        .edges = true,
+    });
+}
+
+test "agrees with a naive scan: punctuation adjacent to letters" {
+    try run(.{
+        .patterns = &.{ "@a", "[b", "`c", "{d", "a@", "b[", "c`", "d{", "@", "{" },
+        .alphabet = "aAbBcCdD@[`{_",
+        .fold = true,
+        .edges = true,
+    });
+}

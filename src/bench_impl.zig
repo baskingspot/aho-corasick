@@ -82,7 +82,8 @@ const Matcher = ac.Matcher(&patterns, .{});
 const FirstMatcher = ac.Matcher(&patterns, .{ .match_kind = .leftmost_first });
 const Overlap = ac.Matcher(&small_patterns, .{});
 
-const prefilter_miss: [100 * 1024]u8 = @splat('_');
+const prefilter_text_len = 100 * 1024;
+const prefilter_miss: [prefilter_text_len]u8 = @splat('_');
 const one_patterns = &.{"temp"};
 const three_patterns = &.{ "temp", "pg_advisory_lock", "set_config" };
 const five_patterns = &.{ "alpha", "beta", "gamma", "delta", "epsilon" };
@@ -93,100 +94,232 @@ const kiba_patterns = &.{
     "temp", "temporary", "pg_advisory_lock", "pg_try_advisory_lock", "set_config",
 };
 
-const PrefilterOne = ac.Matcher(one_patterns, .{});
-const PrefilterOneCi = ac.Matcher(one_patterns, .{ .ascii_case_insensitive = true });
-const PrefilterThree = ac.Matcher(three_patterns, .{});
-const PrefilterThreeCi = ac.Matcher(three_patterns, .{ .ascii_case_insensitive = true });
-const PrefilterFive = ac.Matcher(five_patterns, .{});
-const PrefilterFiveCi = ac.Matcher(five_patterns, .{ .ascii_case_insensitive = true });
-const PrefilterEight = ac.Matcher(eight_patterns, .{});
-const PrefilterEightCi = ac.Matcher(eight_patterns, .{ .ascii_case_insensitive = true });
-const PrefilterKiba = ac.Matcher(kiba_patterns, .{ .ascii_case_insensitive = true });
+const PrefilterSet = struct {
+    name: []const u8,
+    patterns: []const []const u8,
+    case_insensitive: bool = false,
+    adverse: bool = false,
+    prose: bool = false,
+};
 
-fn prefilterMiss(comptime M: type, comptime len: usize, b: *testingx.B) !void {
-    try findBytes(M.find, prefilter_miss[0..len], b);
+const prefilter_sets = [_]PrefilterSet{
+    .{ .name = "One", .patterns = one_patterns, .adverse = true },
+    .{ .name = "OneCi", .patterns = one_patterns, .case_insensitive = true },
+    .{ .name = "Three", .patterns = three_patterns, .adverse = true },
+    .{ .name = "ThreeCi", .patterns = three_patterns, .case_insensitive = true },
+    .{ .name = "Five", .patterns = five_patterns, .adverse = true },
+    .{ .name = "FiveCi", .patterns = five_patterns, .case_insensitive = true },
+    .{ .name = "Eight", .patterns = eight_patterns, .adverse = true },
+    .{ .name = "EightCi", .patterns = eight_patterns, .case_insensitive = true },
+    .{
+        .name = "Kiba",
+        .patterns = kiba_patterns,
+        .case_insensitive = true,
+        .adverse = true,
+        .prose = true,
+    },
+};
+
+const PrefilterWorkload = enum { miss, frequent, near3, near1, prose };
+
+const BenchText = struct {
+    bytes: []const u8,
+    storage: ?[]u8 = null,
+
+    fn deinit(self: BenchText) void {
+        if (self.storage) |bytes| std.heap.page_allocator.free(bytes);
+    }
+};
+
+noinline fn initPrefilterText(
+    set: PrefilterSet,
+    workload: PrefilterWorkload,
+    len: usize,
+) !BenchText {
+    if (workload == .miss) return .{ .bytes = prefilter_miss[0..len] };
+
+    const bytes = try std.heap.page_allocator.alloc(u8, len);
+    if (workload == .prose) {
+        const sentence =
+            "SELECT tem, pg_advisory_loc, set_conf FROM tenant_settings " ++
+            "WHERE pg_try_advisory_loc AND status = 'stored'; ";
+        for (bytes, 0..) |*byte, i| byte.* = sentence[i % sentence.len];
+        return .{ .bytes = bytes, .storage = bytes };
+    }
+
+    var at: usize = 0;
+    var id: usize = 0;
+    while (at < bytes.len) : (id += 1) {
+        const pattern = set.patterns[id % set.patterns.len];
+        const prefix_len = switch (workload) {
+            .frequent => pattern.len,
+            .near3 => @min(3, pattern.len - 1),
+            .near1 => 1,
+            else => unreachable,
+        };
+        for (pattern[0..prefix_len]) |byte| {
+            if (at == bytes.len) break;
+            bytes[at] = if (workload == .frequent and set.case_insensitive and id % 2 == 1)
+                std.ascii.toUpper(byte)
+            else
+                byte;
+            at += 1;
+        }
+        if (workload != .frequent and at < bytes.len) {
+            bytes[at] = 'X';
+            at += 1;
+        }
+        if (at < bytes.len) {
+            bytes[at] = ' ';
+            at += 1;
+        }
+    }
+    return .{ .bytes = bytes, .storage = bytes };
 }
 
-pub fn benchmarkPrefilterOne50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterOne, 50, b);
+fn sizeName(comptime len: usize) []const u8 {
+    return switch (len) {
+        50 => "50",
+        1024 => "1K",
+        102400 => "100K",
+        else => @compileError("unknown prefilter benchmark size"),
+    };
 }
-pub fn benchmarkPrefilterOne1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterOne, 1024, b);
+
+fn comptimeFindBenchmark(
+    comptime M: type,
+    comptime text: []const u8,
+) fn (*testingx.B) anyerror!void {
+    return struct {
+        fn run(b: *testingx.B) !void {
+            try findBytes(M.find, text, b);
+        }
+    }.run;
 }
-pub fn benchmarkPrefilterOne100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterOne, 102400, b);
+
+fn automatonBenchmark(
+    comptime set: PrefilterSet,
+    comptime workload: PrefilterWorkload,
+    comptime len: usize,
+    comptime enabled: bool,
+) fn (*testingx.B) anyerror!void {
+    return struct {
+        fn run(b: *testingx.B) !void {
+            var automaton = try initPrefilterAutomaton(
+                set.patterns,
+                set.case_insensitive,
+                enabled,
+            );
+            defer automaton.deinit();
+            const text = try initPrefilterText(set, workload, len);
+            defer text.deinit();
+            if (workload == .frequent) {
+                try findPrefilterIterBytes(&automaton, text.bytes, b);
+            } else {
+                try findPrefilterBytes(&automaton, text.bytes, b);
+            }
+        }
+    }.run;
 }
-pub fn benchmarkPrefilterOneCi50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterOneCi, 50, b);
+
+noinline fn findPrefilterIterBytes(
+    automaton: *const ac.Automaton,
+    text: []const u8,
+    b: *testingx.B,
+) !void {
+    const hidden = b.blackBox(text);
+    b.setBytes(@intCast(text.len));
+    b.reportCounters();
+    var sink: usize = 0;
+    defer b.keepAlive(sink);
+    while (try b.loop()) {
+        var iter = automaton.findIter(hidden);
+        while (iter.next()) |m| sink +%= m.end - m.start;
+    }
 }
-pub fn benchmarkPrefilterOneCi1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterOneCi, 1024, b);
+
+noinline fn initPrefilterAutomaton(
+    needle_patterns: []const []const u8,
+    case_insensitive: bool,
+    enabled: bool,
+) !ac.Automaton {
+    return .init(std.heap.page_allocator, needle_patterns, .{
+        .ascii_case_insensitive = case_insensitive,
+        .prefilter = enabled,
+    });
 }
-pub fn benchmarkPrefilterOneCi100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterOneCi, 102400, b);
+
+// All generated rows share this body. The automaton is built before the timed
+// loop, and ON/OFF use identical runtime table layouts.
+noinline fn findPrefilterBytes(
+    automaton: *const ac.Automaton,
+    text: []const u8,
+    b: *testingx.B,
+) !void {
+    const hidden = b.blackBox(text);
+    b.setBytes(@intCast(text.len));
+    b.reportCounters();
+    var sink: usize = 0;
+    defer b.keepAlive(sink);
+    while (try b.loop()) {
+        sink += @intFromBool(automaton.find(hidden) != null);
+    }
 }
-pub fn benchmarkPrefilterThree50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterThree, 50, b);
+
+fn addFindBenchmark(
+    b: *testingx.B,
+    comptime name: []const u8,
+    comptime set: PrefilterSet,
+    comptime workload: PrefilterWorkload,
+    comptime len: usize,
+    comptime enabled: bool,
+) !void {
+    try b.add(name, automatonBenchmark(set, workload, len, enabled));
 }
-pub fn benchmarkPrefilterThree1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterThree, 1024, b);
+
+fn addFindPair(
+    b: *testingx.B,
+    comptime name: []const u8,
+    comptime set: PrefilterSet,
+    comptime workload: PrefilterWorkload,
+    comptime len: usize,
+) !void {
+    try addFindBenchmark(b, name ++ "On", set, workload, len, true);
+    try addFindBenchmark(b, name ++ "Off", set, workload, len, false);
 }
-pub fn benchmarkPrefilterThree100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterThree, 102400, b);
-}
-pub fn benchmarkPrefilterThreeCi50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterThreeCi, 50, b);
-}
-pub fn benchmarkPrefilterThreeCi1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterThreeCi, 1024, b);
-}
-pub fn benchmarkPrefilterThreeCi100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterThreeCi, 102400, b);
-}
-pub fn benchmarkPrefilterFive50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterFive, 50, b);
-}
-pub fn benchmarkPrefilterFive1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterFive, 1024, b);
-}
-pub fn benchmarkPrefilterFive100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterFive, 102400, b);
-}
-pub fn benchmarkPrefilterFiveCi50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterFiveCi, 50, b);
-}
-pub fn benchmarkPrefilterFiveCi1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterFiveCi, 1024, b);
-}
-pub fn benchmarkPrefilterFiveCi100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterFiveCi, 102400, b);
-}
-pub fn benchmarkPrefilterEight50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterEight, 50, b);
-}
-pub fn benchmarkPrefilterEight1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterEight, 1024, b);
-}
-pub fn benchmarkPrefilterEight100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterEight, 102400, b);
-}
-pub fn benchmarkPrefilterEightCi50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterEightCi, 50, b);
-}
-pub fn benchmarkPrefilterEightCi1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterEightCi, 1024, b);
-}
-pub fn benchmarkPrefilterEightCi100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterEightCi, 102400, b);
-}
-pub fn benchmarkPrefilterKiba50(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterKiba, 50, b);
-}
-pub fn benchmarkPrefilterKiba1K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterKiba, 1024, b);
-}
-pub fn benchmarkPrefilterKiba100K(b: *testingx.B) !void {
-    try prefilterMiss(PrefilterKiba, 102400, b);
+
+/// Register the prefilter matrix programmatically. Each configuration still
+/// appears as an explicit testingx row, but the wrappers share one definition.
+pub fn addPrefilterBenchmarks(b: *testingx.B) !void {
+    inline for (prefilter_sets) |set| {
+        const On = ac.Matcher(set.patterns, .{
+            .ascii_case_insensitive = set.case_insensitive,
+        });
+        const Off = ac.Matcher(set.patterns, .{
+            .ascii_case_insensitive = set.case_insensitive,
+            .prefilter = false,
+        });
+        inline for (.{ 50, 1024, 102400 }) |len| {
+            const size = comptime sizeName(len);
+            try b.add(
+                "Prefilter" ++ set.name ++ size,
+                comptimeFindBenchmark(On, prefilter_miss[0..len]),
+            );
+            try b.add(
+                "Prefilter" ++ set.name ++ size ++ "Off",
+                comptimeFindBenchmark(Off, prefilter_miss[0..len]),
+            );
+            if (set.adverse) {
+                const prefix = "Prefilter" ++ set.name;
+                try addFindPair(b, prefix ++ "Frequent" ++ size, set, .frequent, len);
+                try addFindPair(b, prefix ++ "Near3" ++ size, set, .near3, len);
+                try addFindPair(b, prefix ++ "Near1" ++ size, set, .near1, len);
+            }
+            if (set.prose) {
+                try addFindPair(b, "PrefilterKibaProse" ++ size, set, .prose, len);
+            }
+        }
+    }
 }
 
 fn findBytes(

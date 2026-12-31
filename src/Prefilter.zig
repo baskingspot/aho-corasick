@@ -15,6 +15,20 @@ const lanes = 16;
 const Bytes = @Vector(lanes, u8);
 const Bits = @Vector(lanes, bool);
 
+fn targetHasSsse3() bool {
+    return (builtin.cpu.arch == .x86_64 or builtin.cpu.arch == .x86) and
+        comptime std.Target.x86.featureSetHas(builtin.cpu.features, .ssse3);
+}
+
+fn targetHasNeon() bool {
+    return builtin.cpu.arch == .aarch64 and
+        comptime std.Target.aarch64.featureSetHas(builtin.cpu.features, .neon);
+}
+
+const has_ssse3 = targetHasSsse3();
+const has_neon = targetHasNeon();
+const has_byte_shuffle = has_ssse3 or has_neon;
+
 const Prefilter = @This();
 
 pub const Kind = enum {
@@ -41,6 +55,7 @@ masks: [3]NibbleMasks,
 /// Build a prefilter for at most 64 non-empty patterns. Patterns are folded
 /// here, so callers can pass their original pattern bytes.
 pub fn init(patterns: []const []const u8, case_insensitive: bool) Prefilter {
+    @setEvalBranchQuota(10_000_000);
     var out: Prefilter = .{
         .kind = .none,
         .needles = @splat(0),
@@ -86,6 +101,10 @@ pub fn init(patterns: []const []const u8, case_insensitive: bool) Prefilter {
         return out;
     }
 
+    // Teddy needs a hardware byte shuffle. Its scalar table lookup is slower
+    // than the ordinary automaton, so other targets use no Teddy prefilter.
+    if (!has_byte_shuffle) return out;
+
     const fingerprint_len: usize = @min(min_len, @as(usize, 3));
     out.kind = switch (fingerprint_len) {
         1 => .teddy1,
@@ -130,9 +149,9 @@ pub fn find(self: *const Prefilter, haystack: []const u8, start: usize) ?usize {
         .memchr1 => findByteKind(1, self, haystack, start),
         .memchr2 => findByteKind(2, self, haystack, start),
         .memchr3 => findByteKind(3, self, haystack, start),
-        .teddy1 => findTeddy(1, self.masks, haystack, start),
-        .teddy2 => findTeddy(2, self.masks, haystack, start),
-        .teddy3 => findTeddy(3, self.masks, haystack, start),
+        .teddy1 => findTeddy(1, &self.masks, haystack, start),
+        .teddy2 => findTeddy(2, &self.masks, haystack, start),
+        .teddy3 => findTeddy(3, &self.masks, haystack, start),
     };
 }
 
@@ -186,7 +205,7 @@ fn findBytes(
 
 fn findTeddy(
     comptime count: usize,
-    masks: [3]NibbleMasks,
+    masks: *const [3]NibbleMasks,
     haystack: []const u8,
     start: usize,
 ) ?usize {
@@ -204,9 +223,9 @@ fn findTeddy(
         }
     }
     while (at + count <= haystack.len) : (at += 1) {
-        var candidates = scalarFingerprint(masks[0], haystack[at]);
+        var candidates = scalarFingerprint(&masks[0], haystack[at]);
         inline for (1..count) |j| {
-            candidates &= scalarFingerprint(masks[j], haystack[at + j]);
+            candidates &= scalarFingerprint(&masks[j], haystack[at + j]);
         }
         if (candidates != 0) return at;
     }
@@ -219,30 +238,30 @@ fn fingerprint(masks: NibbleMasks, chunk: Bytes) Bytes {
     return lo & hi;
 }
 
-fn scalarFingerprint(masks: NibbleMasks, byte: u8) u8 {
+fn scalarFingerprint(masks: *const NibbleMasks, byte: u8) u8 {
     return masks.lo[byte & 0x0f] & masks.hi[byte >> 4];
 }
 
 /// A 16-entry byte table lookup is one NEON tbl instruction on aarch64 and
-/// one pshufb on x86 with SSSE3. Other targets retain a scalar fallback.
+/// one pshufb on x86 with SSSE3. Comptime evaluation uses the scalar form.
 fn lookup(table: [lanes]u8, indices: Bytes) Bytes {
-    if (builtin.cpu.arch == .aarch64) {
-        const table_vec: Bytes = @bitCast(table);
-        return asm ("tbl %[out].16b, { %[table].16b }, %[indices].16b"
-            : [out] "=w" (-> Bytes),
-            : [table] "w" (table_vec),
-              [indices] "w" (indices),
-        );
-    }
-    if ((builtin.cpu.arch == .x86_64 or builtin.cpu.arch == .x86) and
-        std.Target.x86.featureSetHas(builtin.cpu.features, .ssse3))
-    {
-        const table_vec: Bytes = @bitCast(table);
-        return asm ("pshufb %[indices], %[out]"
-            : [out] "=&x" (-> Bytes),
-            : [indices] "x" (indices),
-              [table] "0" (table_vec),
-        );
+    if (!@inComptime()) {
+        if (has_neon) {
+            const table_vec: Bytes = @bitCast(table);
+            return asm ("tbl %[out].16b, { %[table].16b }, %[indices].16b"
+                : [out] "=w" (-> Bytes),
+                : [table] "w" (table_vec),
+                  [indices] "w" (indices),
+            );
+        }
+        if (has_ssse3) {
+            const table_vec: Bytes = @bitCast(table);
+            return asm ("pshufb %[indices], %[out]"
+                : [out] "=&x" (-> Bytes),
+                : [indices] "x" (indices),
+                  [table] "0" (table_vec),
+            );
+        }
     }
     const index_array: [lanes]u8 = @bitCast(indices);
     var out: [lanes]u8 = undefined;
@@ -272,20 +291,28 @@ test "memchr folds letters when another needle is punctuation" {
 
 test "Teddy masks include both ASCII cases" {
     const p = init(&.{ "Apple", "boat", "cart", "drill" }, true);
+    if (!has_byte_shuffle) {
+        try testing.expectEqual(Kind.none, p.kind);
+        return;
+    }
     try testing.expectEqual(Kind.teddy3, p.kind);
     for ("aA") |byte| {
-        try testing.expect(scalarFingerprint(p.masks[0], byte) != 0);
+        try testing.expect(scalarFingerprint(&p.masks[0], byte) != 0);
     }
     for ("pP") |byte| {
-        try testing.expect(scalarFingerprint(p.masks[1], byte) != 0);
+        try testing.expect(scalarFingerprint(&p.masks[1], byte) != 0);
     }
-    try testing.expect(scalarFingerprint(p.masks[1], 'z') == 0);
+    try testing.expect(scalarFingerprint(&p.masks[1], 'z') == 0);
     try testing.expectEqual(@as(?usize, 16), p.find("xxxxxxxxxxxxxxxxAPPlE", 0));
     try testing.expect(p.find("xxxxxxxxxxxxxxxxzzzz", 0) == null);
 }
 
 test "Teddy uses the shortest pattern even after choosing its tier" {
     const p = init(&.{ "aaaa", "bbbb", "cccc", "dddd", "e" }, false);
+    if (!has_byte_shuffle) {
+        try testing.expectEqual(Kind.none, p.kind);
+        return;
+    }
     try testing.expectEqual(Kind.teddy1, p.kind);
     try testing.expectEqual(@as(?usize, 16), p.find("xxxxxxxxxxxxxxxxe", 0));
 }
@@ -298,6 +325,10 @@ test "Teddy supports 64 patterns and larger sets use no prefilter" {
         pattern.* = bytes;
     }
     const full = init(patterns[0..64], false);
+    if (!has_byte_shuffle) {
+        try testing.expectEqual(Kind.none, full.kind);
+        return;
+    }
     try testing.expectEqual(Kind.teddy2, full.kind);
     try testing.expectEqual(@as(?usize, 16), full.find("xxxxxxxxxxxxxxxx?x", 0));
     const too_many = init(&patterns, false);
@@ -306,6 +337,10 @@ test "Teddy supports 64 patterns and larger sets use no prefilter" {
 
 test "one- and two-byte Teddy handle chunk boundaries and tails" {
     const one = init(&.{ "a", "b", "c", "d" }, false);
+    if (!has_byte_shuffle) {
+        try testing.expectEqual(Kind.none, one.kind);
+        return;
+    }
     try testing.expectEqual(Kind.teddy1, one.kind);
     try testing.expectEqual(@as(?usize, 15), one.find("xxxxxxxxxxxxxxxa", 0));
     try testing.expectEqual(@as(?usize, 16), one.find("xxxxxxxxxxxxxxxxb", 0));

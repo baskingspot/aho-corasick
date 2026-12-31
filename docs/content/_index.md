@@ -424,7 +424,8 @@ in the worst case. Measure your own dictionary and haystack before depending on
 a number. `just bench` runs the local suite, and
 [`bench/README.md`](https://github.com/baskingspot/aho-corasick/blob/main/bench/README.md)
 records the method and the baseline. Small pattern sets use a SIMD prefilter
-at the start state; the automaton still verifies every candidate. The [dense
+at the start state; the automaton still verifies every candidate. Set
+`Options.prefilter` to `false` to disable it. The [dense
 DFA](#the-dense-dfa) is the other speed option for the runtime form; its
 chapter has the build and memory trade.
 

@@ -7,4 +7,5 @@ const impl = @import("bench_impl.zig");
 
 pub fn benchmarkMain(b: *testingx.B) !void {
     try b.addMod(impl);
+    try impl.addPrefilterBenchmarks(b);
 }

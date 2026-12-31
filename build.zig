@@ -57,6 +57,12 @@ pub fn build(b: *std.Build) !void {
     run_guide.addPassthruArgs();
     test_step.dependOn(&run_guide.step);
 
+    // Cross targets compile every test without requiring an emulator.
+    const test_compile_step = b.step("test-compile", "Compile the tests without running them");
+    test_compile_step.dependOn(&mod_tests.step);
+    test_compile_step.dependOn(&fuzz_tests.step);
+    test_compile_step.dependOn(&guide_tests.step);
+
     // The example program. It uses the runtime automaton because the patterns
     // are read from a file.
     const scan = b.addExecutable(.{

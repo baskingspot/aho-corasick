@@ -20,6 +20,13 @@ test-safe:
 test-fast:
     zig build test -Doptimize=fast --summary all
 
+[doc("Compile baseline and SSSE3 x86_64 tests, plus aarch64 without NEON")]
+[group("test")]
+test-cross:
+    zig build test-compile -Dtarget=x86_64-linux --summary all
+    zig build test-compile -Dtarget=x86_64-linux -Dcpu=x86_64_v2 --summary all
+    zig build-obj src/Prefilter.zig -target aarch64-freestanding -mcpu=generic-neon-fp_armv8 -fno-emit-bin
+
 [doc("Lint Zig, Nix, Markdown, and the workflows: ziglint, ziglint fmt, the ast-grep rules, nix fmt, oxfmt, actionlint, zizmor, and just --fmt")]
 [group("lint")]
 lint:

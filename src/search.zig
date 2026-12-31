@@ -25,6 +25,7 @@ pub fn Searcher(comptime T: type, comptime prefilter_enabled: ?bool) type {
             skipped: u32 = 0,
 
             const min_average_skip = 16;
+            const min_calls_before_backoff = 4;
 
             fn init(enabled: bool) PrefilterState {
                 return .{ .enabled = enabled };
@@ -41,17 +42,18 @@ pub fn Searcher(comptime T: type, comptime prefilter_enabled: ?bool) type {
                 return found;
             }
 
-            inline fn rootCandidate(self: *PrefilterState, prefilter: *const Prefilter) void {
-                switch (prefilter.kind) {
-                    .memchr1, .memchr2, .memchr3 => self.record(0),
-                    else => {},
-                }
+            inline fn rootCandidate(self: *PrefilterState) void {
+                self.record(0);
             }
 
             inline fn record(self: *PrefilterState, skipped: usize) void {
                 self.calls +|= 1;
                 self.skipped +|= @intCast(@min(skipped, std.math.maxInt(u32)));
-                if (self.skipped / self.calls < min_average_skip) self.enabled = false;
+                if (self.calls >= min_calls_before_backoff and
+                    self.skipped < self.calls *| min_average_skip)
+                {
+                    self.enabled = false;
+                }
             }
         };
 
@@ -228,7 +230,7 @@ pub fn Searcher(comptime T: type, comptime prefilter_enabled: ?bool) type {
                         self.node == self.tables.none and self.at < self.haystack.len)
                     {
                         if (self.tables.root[self.haystack[self.at]] != 0) {
-                            self.prefilter.rootCandidate(&self.tables.prefilter);
+                            self.prefilter.rootCandidate();
                         } else {
                             const start = self.at;
                             self.at = self.prefilter.find(
@@ -334,7 +336,7 @@ pub fn Searcher(comptime T: type, comptime prefilter_enabled: ?bool) type {
 
                     if (previous_state == 0 and state == 0 and pos < self.haystack.len) {
                         if (self.tables.root[self.haystack[pos]] != 0) {
-                            self.prefilter.rootCandidate(&self.tables.prefilter);
+                            self.prefilter.rootCandidate();
                         } else {
                             const start = pos;
                             pos = self.prefilter.find(
@@ -498,7 +500,7 @@ pub fn Searcher(comptime T: type, comptime prefilter_enabled: ?bool) type {
                         self.node == self.tables.none and self.at < self.haystack.len)
                     {
                         if (self.tables.root[self.haystack[self.at]] != 0) {
-                            self.prefilter.rootCandidate(&self.tables.prefilter);
+                            self.prefilter.rootCandidate();
                         } else {
                             const start = self.at;
                             self.at = self.prefilter.find(
